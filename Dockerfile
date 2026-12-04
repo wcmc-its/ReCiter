@@ -1,5 +1,7 @@
 FROM amazoncorretto:21.0.13-alpine
 
+RUN apk update && apk upgrade --no-cache
+
 # Set workdir
 WORKDIR /app
 
