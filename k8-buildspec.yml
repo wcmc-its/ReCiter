@@ -68,14 +68,19 @@ phases:
           docker push $REPOSITORY_URI:$TAG
           # Log out from the Docker registry to clear credentials
           docker logout $REPOSITORY_URI
+        fi
+        if [ "$CODEBUILD_BUILD_SUCCEEDING" = "1" ]; then
+          set -e
           aws eks update-kubeconfig --name $EKS_CLUSTER_NAME --region us-east-1 --role-arn $EKS_KUBECTL_ROLE_ARN
-        fi
-        if expr "${BRANCH}" : ".*master" >/dev/null; then
-          kubectl set image deployment/reciter-prod reciter=$REPOSITORY_URI:$TAG -n $EKS_CLUSTER_NAME
-        fi
-        if expr "${BRANCH}" : ".*dev" >/dev/null; then
-          kubectl set image deployment/reciter-dev reciter=$REPOSITORY_URI:$TAG -n $EKS_CLUSTER_NAME 
-        fi
-        if expr "${BRANCH}" : ".*migration_21" >/dev/null; then
-          kubectl set image deployment/reciter-dev reciter=$REPOSITORY_URI:$TAG -n $EKS_CLUSTER_NAME  
+          if expr "${BRANCH}" : ".*master" >/dev/null; then
+            kubectl set image deployment/reciter-prod reciter=$REPOSITORY_URI:$TAG -n $EKS_CLUSTER_NAME
+          fi
+          if expr "${BRANCH}" : ".*dev" >/dev/null; then
+            kubectl set image deployment/reciter-dev reciter=$REPOSITORY_URI:$TAG -n $EKS_CLUSTER_NAME 
+          fi
+          if expr "${BRANCH}" : ".*migration_21" >/dev/null; then
+            kubectl set image deployment/reciter-dev reciter=$REPOSITORY_URI:$TAG -n $EKS_CLUSTER_NAME  
+          fi
+        else
+          echo "Build or push failed (CODEBUILD_BUILD_SUCCEEDING=$CODEBUILD_BUILD_SUCCEEDING) — skipping EKS deployment."
         fi
