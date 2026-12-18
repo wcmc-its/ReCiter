@@ -27,9 +27,6 @@ public class AmazonS3Config {
 	
 	private static final Logger log = LoggerFactory.getLogger(AmazonS3Config.class);
 	
-	private String amazonAWSAccessKey = System.getenv("AMAZON_AWS_ACCESS_KEY");
-
-    private String amazonAWSSecretKey = System.getenv("AMAZON_AWS_SECRET_KEY");
     
     @Value("${aws.s3.use}")
     private boolean isS3Use;
@@ -72,7 +69,7 @@ public class AmazonS3Config {
     }
     
     private void createBucket(S3Client s3) {
-    	String accountNumber = getAccountIDUsingAccessKey(amazonAWSAccessKey, amazonAWSSecretKey);
+    	String accountNumber = getAccountIDUsingAccessKey();
     	BUCKET_NAME = s3BucketName.toLowerCase() + "-" + System.getenv("AWS_REGION").toLowerCase() + "-" + accountNumber;
     	if(!isDynamicBucketName) {
     		BUCKET_NAME = s3BucketName;
@@ -123,7 +120,7 @@ public class AmazonS3Config {
         }
     }
     
-	private String getAccountIDUsingAccessKey(String accessKey, String secretKey) {
+	private String getAccountIDUsingAccessKey() {
 		// Do NOT close this StsClient. DefaultCredentialsProvider.create() is a JVM-wide singleton;
 		// closing any client built with it shuts down the shared IRSA STS connection pool, which
 		// then breaks credential refresh for every other client (incl. DynamoDB) after ~1h. This
