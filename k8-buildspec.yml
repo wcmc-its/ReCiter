@@ -63,15 +63,15 @@ phases:
       # (docker build/push and `kubectl set image` only run if tests pass).
       - mvn clean install
       - |
+        set -e
         if expr "${BRANCH}" : ".*master" >/dev/null || expr "${BRANCH}" : ".*dev" >/dev/null || expr "${BRANCH}" : ".*MigrationFromJDk11ToAWSCorretto17" >/dev/null; then
           docker build --tag $REPOSITORY_URI:$TAG .
           docker push $REPOSITORY_URI:$TAG
           # Log out from the Docker registry to clear credentials
           docker logout $REPOSITORY_URI
-          
         fi
+        
         if [ "$CODEBUILD_BUILD_SUCCEEDING" = "1" ]; then
-          set -e
             aws eks update-kubeconfig --name $EKS_CLUSTER_NAME --region us-east-1 --role-arn $EKS_KUBECTL_ROLE_ARN
             if expr "${BRANCH}" : ".*master" >/dev/null; then
               kubectl set image deployment/reciter-prod reciter=$REPOSITORY_URI:$TAG -n $EKS_CLUSTER_NAME
