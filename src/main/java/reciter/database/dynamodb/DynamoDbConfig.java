@@ -39,6 +39,7 @@ import software.amazon.awssdk.services.dynamodb.model.ListTablesResponse;
 import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
 import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 import software.amazon.awssdk.services.dynamodb.model.TableStatus;
+import software.amazon.awssdk.services.dynamodb.model.Tag;
 
 @Configuration
 public class DynamoDbConfig {
@@ -46,10 +47,6 @@ public class DynamoDbConfig {
 	private static final Logger log = LoggerFactory.getLogger(DynamoDbConfig.class);
 
 	private String amazonDynamoDBEndpoint = System.getenv("AMAZON_DYNAMODB_ENDPOINT");
-
-	private String amazonAWSAccessKey = System.getenv("AMAZON_AWS_ACCESS_KEY");
-
-	private String amazonAWSSecretKey = System.getenv("AMAZON_AWS_SECRET_KEY");
 
 	private String basePackage = "reciter.database.dynamodb.model";
 
@@ -92,6 +89,11 @@ public class DynamoDbConfig {
 	@Value("${aws.dynamoDb.analysisOutput.model.name}")
 	private String analysisOutputModelName;
 	
+	@Value("${aws.dynamodb.tag-key}")
+    private String tagKey;
+
+    @Value("${aws.dynamodb.tag-value}")
+    private String tagValue;
 	
 	@Bean
 	public DynamoDbEnhancedClient dynamoDbEnhancedClient(DynamoDbClient dynamoDbClient) {
@@ -240,6 +242,7 @@ public class DynamoDbConfig {
 	        CreateTableRequest.Builder requestBuilder = CreateTableRequest.builder()
 	                .tableName(tableName)
 	                .keySchema(keySchema)
+	                .tags(Tag.builder().key(tagKey).value(tagValue).build())
 	                .attributeDefinitions(attributeDefinitions);
 
 	        if (billingMode == BillingMode.PAY_PER_REQUEST) {
