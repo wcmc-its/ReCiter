@@ -1,0 +1,28 @@
+# Graceful shutdown for reciter-dev / reciter-prod pods.
+#
+# The pipeline only runs `kubectl set image`, so this is applied by hand:
+#   kubectl -n reciter patch deployment reciter-dev  --patch-file kubernetes/graceful-shutdown-patch.yaml
+#   kubectl -n reciter patch deployment reciter-prod --patch-file kubernetes/graceful-shutdown-patch.yaml
+#
+# Sequence when a pod is terminated:
+#   1. Pod leaves the Service/ALB target group; both containers keep serving for 15s
+#      while that propagates (preStop sleeps).
+#   2. reciter gets SIGTERM; Spring graceful shutdown finishes in-flight requests (up to 300s).
+#   3. nginx gets `nginx -s quit` (graceful) instead of SIGTERM (fast exit, drops proxied
+#      connections), and waits for its in-flight requests before exiting.
+# 15s + 300s + margin = 330s grace period.
+spec:
+  template:
+    spec:
+      terminationGracePeriodSeconds: 330
+      containers:
+        - name: reciter
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 15
+        - name: nginx
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 15; nginx -s quit; while pgrep -x nginx >/dev/null; do sleep 1; done"]
