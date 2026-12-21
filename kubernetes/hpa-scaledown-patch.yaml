@@ -1,0 +1,19 @@
+# Slow HPA scale-down for reciter-prod (and reciter-dev).
+#
+# Without a behavior block the HPA uses the defaults: 300s stabilization, then it may remove
+# any number of pods at once. With the nightly inst-client's bursty load that came to ~270
+# rescales in 3 days, each one terminating a pod that may be serving requests.
+#
+# Pipelines only run `kubectl set image`, so this is applied by hand:
+#   kubectl -n reciter patch hpa hpa-reciter-prod --patch-file kubernetes/hpa-scaledown-patch.yaml
+#   kubectl -n reciter patch hpa hpa-reciter-dev  --patch-file kubernetes/hpa-scaledown-patch.yaml
+#
+# Scale-up is left at the defaults (immediate).
+spec:
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 900   # 15 min of sustained low load before scaling down
+      policies:
+        - type: Pods
+          value: 1                      # at most one pod...
+          periodSeconds: 300            # ...every 5 min
