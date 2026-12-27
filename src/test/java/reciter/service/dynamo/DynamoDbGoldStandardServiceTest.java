@@ -129,6 +129,39 @@ public class DynamoDbGoldStandardServiceTest {
     }
 
     @Test
+    public void testSave_Update_FirstAcceptClearsStoredRejection() {
+        // Nothing accepted yet; accepting a rejected PMID must take it off the rejected list.
+        GoldStandard existing = createGoldStandard(UID, Collections.emptyList(), List.of(100L, 200L));
+        GoldStandard request = createGoldStandard(UID, List.of(100L), Collections.emptyList());
+
+        when(dynamoDbGoldStandardRepository.findById(UID)).thenReturn(Optional.of(existing));
+
+        service.save(request, GoldStandardUpdateFlag.UPDATE, "Source", EntryPath.CANDIDATE_LIST);
+
+        verify(dynamoDbGoldStandardRepository).save(goldStandardCaptor.capture());
+        assertEquals(List.of(100L), goldStandardCaptor.getValue().getKnownPmids());
+        assertEquals(List.of(200L), goldStandardCaptor.getValue().getRejectedPmids());
+    }
+
+    @Test
+    public void testSave_Update_FirstAcceptOfOnlyRejection() {
+        // Same, when the record has no accepted list at all and this was the only rejection.
+        GoldStandard existing = createGoldStandard(UID, null, List.of(100L));
+        existing.setKnownPmids(null);
+        GoldStandard request = createGoldStandard(UID, List.of(100L), null);
+        request.setRejectedPmids(null);
+
+        when(dynamoDbGoldStandardRepository.findById(UID)).thenReturn(Optional.of(existing));
+
+        service.save(request, GoldStandardUpdateFlag.UPDATE, "Source", EntryPath.CANDIDATE_LIST);
+
+        verify(dynamoDbGoldStandardRepository).save(goldStandardCaptor.capture());
+        GoldStandard saved = goldStandardCaptor.getValue();
+        assertEquals(List.of(100L), saved.getKnownPmids());
+        assertTrue(saved.getRejectedPmids() == null || saved.getRejectedPmids().isEmpty());
+    }
+
+    @Test
     public void testSave_Delete_RemovesPmidsAndUpdatesESearchResult() {
         GoldStandard existing = createGoldStandard(UID, List.of(100L, 200L), List.of(300L));
         GoldStandard request = createGoldStandard(UID, List.of(100L), List.of(300L)); // PMIDs we want to DELETE
