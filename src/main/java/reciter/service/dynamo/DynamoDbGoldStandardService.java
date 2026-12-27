@@ -197,6 +197,11 @@ public class DynamoDbGoldStandardService implements IDynamoDbGoldStandardService
                     goldStandard.setKnownPmids(acceptedPmids);
                 } else {
                     if(goldStandard.getKnownPmids() != null && goldStandard.getKnownPmids().size() > 0) {
+                        // First accept for this person: clear the stored rejection too, or the
+                        // PMID ends up on both lists and scores as REJECTED.
+                        if(rejectedPmids != null) {
+                            rejectedPmids.removeAll(goldStandard.getKnownPmids());
+                        }
                         for(Long acceptedPmid: goldStandard.getKnownPmids()) {
                             if(goldStandard.getRejectedPmids() != null) {
                                 if(goldStandard.getRejectedPmids().contains(acceptedPmid)) {
