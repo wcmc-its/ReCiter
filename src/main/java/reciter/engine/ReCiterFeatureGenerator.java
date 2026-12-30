@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,7 +41,26 @@ public class ReCiterFeatureGenerator {
 
 	// The check character of an ORCID iD is a digit or X.
 	static final Pattern ORCID_PATTERN = Pattern.compile("[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]");
-	
+
+	/**
+	 * Whether any byline iD (bare or URL form) is the person's own. An Identity value that is
+	 * not an iD (blank, "NOT SET") never matches.
+	 */
+	public static boolean bylineHasOrcid(Stream<String> bylineOrcids, String identityOrcid) {
+		String orcid = extractOrcid(identityOrcid);
+		return orcid != null && bylineOrcids.anyMatch(raw -> orcid.equals(extractOrcid(raw)));
+	}
+
+	private static boolean bylineHasOrcid(ReCiterArticle article, String identityOrcid) {
+		return article.getArticleCoAuthors() != null && article.getArticleCoAuthors().getAuthors() != null
+				&& bylineHasOrcid(article.getArticleCoAuthors().getAuthors().stream().map(ReCiterAuthor::getOrcid), identityOrcid);
+	}
+
+	private static String extractOrcid(String raw) {
+		Matcher matcher = ORCID_PATTERN.matcher(raw == null ? "" : raw);
+		return matcher.find() ? matcher.group() : null;
+	}
+
     private double precision;
     private double recall;
 
@@ -93,11 +113,18 @@ public class ReCiterFeatureGenerator {
 	reCiterFeature.setInGoldStandardButNotRetrieved(inGoldStandardButNotRetrieved);
 	
         List<ReCiterArticle> selectedArticles = new ArrayList<>();
+        // Undecided articles below filterScore, kept only because the byline has the person's iD.
+        long keptForOrcid = 0;
         if(mode == UseGoldStandard.AS_EVIDENCE) {
         	selectedArticles = reCiterArticles 
         			.stream()
-        			.filter(reCiterArticle -> reCiterArticle.getAuthorshipLikelihoodScore() >= filterScore || reCiterArticle.getGoldStandard() == 1 || reCiterArticle.getGoldStandard() == -1)
+        			.filter(reCiterArticle -> reCiterArticle.getAuthorshipLikelihoodScore() >= filterScore || reCiterArticle.getGoldStandard() == 1 || reCiterArticle.getGoldStandard() == -1
+        					|| bylineHasOrcid(reCiterArticle, identity.getOrcid()))
         			.collect(Collectors.toList());
+        	keptForOrcid = selectedArticles
+        			.stream()
+        			.filter(reCiterArticle -> reCiterArticle.getAuthorshipLikelihoodScore() < filterScore && reCiterArticle.getGoldStandard() == 0)
+        			.count();
         } else {
         	
         	selectedArticles = reCiterArticles
@@ -106,7 +133,7 @@ public class ReCiterFeatureGenerator {
         			.collect(Collectors.toList());
         }
 
-        reCiterFeature.setCountSuggestedArticles(selectedArticles.size());
+        reCiterFeature.setCountSuggestedArticles(selectedArticles.size() - (int) keptForOrcid);
 
         // Count of pending publications
         List<ReCiterArticle> pendingArticles = selectedArticles
