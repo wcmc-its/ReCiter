@@ -83,7 +83,9 @@ import reciter.engine.Engine;
 import reciter.engine.EngineOutput;
 import reciter.engine.EngineParameters;
 import reciter.engine.ReCiterEngine;
+import reciter.engine.ReCiterFeatureGenerator;
 import reciter.engine.StrategyParameters;
+import reciter.engine.analysis.ReCiterArticleAuthorFeature;
 import reciter.engine.analysis.ReCiterArticleFeature;
 import reciter.engine.analysis.ReCiterArticleFeature.PublicationFeedback;
 import reciter.engine.analysis.ReCiterFeature;
@@ -1011,20 +1013,9 @@ public class ReCiterController {
 						analysisOutput.setReCiterFeature(engineOutput.getReCiterFeature());
 	            	} else {
 	            		//Enforce Strict Minimum Storage Threshold
-	            		ReCiterFeature reCiterFeature = new ReCiterFeature();
-	            		reCiterFeature = engineOutput.getReCiterFeature();
-	            				
-	            		List<ReCiterArticleFeature> reCiterFilteredArticles = reCiterFeature.getReCiterArticleFeatures()
-		            	.stream()
-		            	//.filter(reCiterArticleFeature -> reCiterArticleFeature.getTotalArticleScoreStandardized() >= strategyParameters.getMinimumStorageThreshold()
-		            	.filter(reCiterArticleFeature -> reCiterArticleFeature.getAuthorshipLikelihoodScore() >= strategyParameters.getMinimumStorageThreshold()
-		            	||
-		            	reCiterArticleFeature.getUserAssertion() == PublicationFeedback.ACCEPTED
-		            	||
-		            	reCiterArticleFeature.getUserAssertion() == PublicationFeedback.REJECTED)
-		            	.collect(Collectors.toList());
-	            		reCiterFeature.setReCiterArticleFeatures(reCiterFilteredArticles);
-	            		reCiterFeature.setCountSuggestedArticles(reCiterFilteredArticles.size());
+	            		ReCiterFeature reCiterFeature = engineOutput.getReCiterFeature();
+	            		enforceMinimumStorageThreshold(reCiterFeature, strategyParameters.getMinimumStorageThreshold(),
+	            				parameters.getIdentity().getOrcid());
 	            		analysisOutput.setReCiterFeature(reCiterFeature);
 	            	}
 	            }
@@ -1139,6 +1130,35 @@ public class ReCiterController {
                 externalArticleService.reconcileWithGoldStandard(goldStandard.getUid());
             }
         }
+    }
+
+    /**
+     * Drop undecided articles that score below the storage threshold, except those whose byline
+     * has the person's own ORCID iD. Both stored counts describe what is left:
+     * countSuggestedArticles is accepted + rejected + undecided at or above the threshold, and
+     * countPendingArticles is only the undecided ones. The ORCID exceptions are in neither.
+     */
+    static void enforceMinimumStorageThreshold(ReCiterFeature feature, double threshold, String identityOrcid) {
+        List<ReCiterArticleFeature> stored = new ArrayList<>();
+        int suggested = 0;
+        int pending = 0;
+        for (ReCiterArticleFeature article : feature.getReCiterArticleFeatures()) {
+            boolean decided = article.getUserAssertion() == PublicationFeedback.ACCEPTED
+                    || article.getUserAssertion() == PublicationFeedback.REJECTED;
+            if (decided || article.getAuthorshipLikelihoodScore() >= threshold) {
+                stored.add(article);
+                suggested++;
+                if (!decided) {
+                    pending++;
+                }
+            } else if (ReCiterFeatureGenerator.bylineHasOrcid(article.getReCiterArticleAuthorFeatures().stream()
+                    .map(ReCiterArticleAuthorFeature::getOrcid), identityOrcid)) {
+                stored.add(article);
+            }
+        }
+        feature.setReCiterArticleFeatures(stored);
+        feature.setCountSuggestedArticles(suggested);
+        feature.setCountPendingArticles(pending);
     }
 
     /**

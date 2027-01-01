@@ -82,28 +82,9 @@ public class OrcidRetrievalStrategy extends AbstractRetrievalStrategy {
 	@Override
 	protected List<PubMedQueryType> buildQuery(Identity identity, Map<IdentityNameType, Set<AuthorName>> identityNames,
 			Date startDate, Date endDate) {
-		List<PubMedQueryType> pubMedQueries = new ArrayList<PubMedQueryType>();
-
-		String queryString = constructOrcidQuery(identity);
-		if (queryString == null) {
-			return pubMedQueries;
-		}
-
-		PubMedQueryBuilder pubMedQueryBuilder = new PubMedQueryBuilder(queryString).dateRange(true,
-				startDate, endDate);
-		PubMedQuery orcidQuery = pubMedQueryBuilder.build();
-
-		PubMedQueryBuilder pubMedQueryBuilderCount = new PubMedQueryBuilder(queryString);
-		PubMedQuery orcidQueryCount = pubMedQueryBuilderCount.build();
-
-		PubMedQueryType pubMedQueryType = new PubMedQueryType();
-		pubMedQueryType.setLenientQuery(new PubMedQueryResult(orcidQuery));
-		pubMedQueryType.setStrictQuery(new PubMedQueryResult(orcidQuery));
-		pubMedQueryType.setLenientCountQuery(new PubMedQueryResult(orcidQueryCount));
-		pubMedQueryType.setStrictCountQuery(new PubMedQueryResult(orcidQueryCount));
-		pubMedQueries.add(pubMedQueryType);
-
-		return pubMedQueries;
+		// An iD can be added to Identity long after the person's papers were indexed, so this
+		// search is never date-limited.
+		return buildQuery(identity, identityNames);
 	}
 
 	@Override
