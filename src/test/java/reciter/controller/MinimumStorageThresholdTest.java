@@ -39,10 +39,14 @@ class MinimumStorageThresholdTest {
 				article(5, 5, PublicationFeedback.NULL, "0000-0002-1694-233X"),
 				article(6, 5, PublicationFeedback.NULL, null)));
 
+		// The engine counted every undecided article before the filter ran.
+		feature.setCountPendingArticles(4);
+
 		ReCiterController.enforceMinimumStorageThreshold(feature, 30, OWN);
 
 		assertEquals(List.of(1L, 2L, 3L, 4L), feature.getReCiterArticleFeatures().stream()
 				.map(ReCiterArticleFeature::getPmid).collect(Collectors.toList()));
 		assertEquals(3, feature.getCountSuggestedArticles());
+		assertEquals(1, feature.getCountPendingArticles());
 	}
 }

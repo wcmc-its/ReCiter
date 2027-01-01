@@ -1134,18 +1134,23 @@ public class ReCiterController {
 
     /**
      * Drop undecided articles that score below the storage threshold, except those whose byline
-     * has the person's own ORCID iD. The exceptions are stored but are not suggestions, so they
-     * are left out of countSuggestedArticles.
+     * has the person's own ORCID iD. Both stored counts describe what is left:
+     * countSuggestedArticles is accepted + rejected + undecided at or above the threshold, and
+     * countPendingArticles is only the undecided ones. The ORCID exceptions are in neither.
      */
     static void enforceMinimumStorageThreshold(ReCiterFeature feature, double threshold, String identityOrcid) {
         List<ReCiterArticleFeature> stored = new ArrayList<>();
         int suggested = 0;
+        int pending = 0;
         for (ReCiterArticleFeature article : feature.getReCiterArticleFeatures()) {
-            if (article.getAuthorshipLikelihoodScore() >= threshold
-                    || article.getUserAssertion() == PublicationFeedback.ACCEPTED
-                    || article.getUserAssertion() == PublicationFeedback.REJECTED) {
+            boolean decided = article.getUserAssertion() == PublicationFeedback.ACCEPTED
+                    || article.getUserAssertion() == PublicationFeedback.REJECTED;
+            if (decided || article.getAuthorshipLikelihoodScore() >= threshold) {
                 stored.add(article);
                 suggested++;
+                if (!decided) {
+                    pending++;
+                }
             } else if (ReCiterFeatureGenerator.bylineHasOrcid(article.getReCiterArticleAuthorFeatures().stream()
                     .map(ReCiterArticleAuthorFeature::getOrcid), identityOrcid)) {
                 stored.add(article);
@@ -1153,6 +1158,7 @@ public class ReCiterController {
         }
         feature.setReCiterArticleFeatures(stored);
         feature.setCountSuggestedArticles(suggested);
+        feature.setCountPendingArticles(pending);
     }
 
     /**
